@@ -32,7 +32,7 @@
           <button id="tfAll" onclick="setTimeframe('ALL')" class="px-3 py-1 rounded-md text-slate-400 hover:text-white transition">All Time</button>
         </div>
 
-        <input type="month" id="monthPicker" onchange="renderDashboard()" class="rounded-lg px-2.5 py-1 text-xs border border-slate-700" />
+        <input type="month" id="monthPicker" onchange="onMonthChange()" class="rounded-lg px-2.5 py-1 text-xs border border-slate-700" />
 
         <!-- Gemini API Key Button -->
         <button onclick="openApiModal()" id="aiKeyBtn"
@@ -93,10 +93,10 @@
       </div>
 
       <div class="lg:col-span-7 card rounded-xl p-5">
-        <div class="flex items-center justify-between mb-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
           <div>
             <h2 class="text-sm font-semibold text-white" id="calendarTitle">P&L Calendar & Weekly Breakdown</h2>
-            <p class="text-xs text-slate-400">Daily net P&L with right-hand weekly totals</p>
+            <p class="text-xs text-slate-400">Click any date to inspect that day's trades below</p>
           </div>
           <div class="flex items-center gap-3 text-[11px] text-slate-400">
             <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-emerald-500/30 border border-emerald-500/60 inline-block"></span> Profit</span>
@@ -161,8 +161,8 @@
       </div>
     </section>
 
-    <!-- Bottom Row: Log New Trade + Trade Feed -->
-    <section class="grid grid-cols-1 lg:grid-cols-12 gap-6 pt-2">
+    <!-- Bottom Row: Log New Trade + Smart Trade Explorer -->
+    <section id="journalSection" class="grid grid-cols-1 lg:grid-cols-12 gap-6 pt-2">
 
       <!-- Left Column: Log New Trade Form (5 cols) -->
       <div class="lg:col-span-5">
@@ -229,22 +229,62 @@
         </div>
       </div>
 
-      <!-- Right Column: Recent Trades Feed (7 cols) -->
+      <!-- Right Column: Smart Compact Trade Explorer (7 cols) -->
       <div class="lg:col-span-7">
-        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
-          <h2 class="text-lg font-semibold text-white">Logged Trades</h2>
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
           <div class="flex items-center gap-2">
-            <select id="conceptFilter" onchange="renderFeed()" class="rounded-lg px-2.5 py-1.5 text-xs">
-              <option value="">All Concepts</option>
-            </select>
-            <input type="text" id="searchInput" oninput="renderFeed()" placeholder="Search symbol/notes..."
-              class="rounded-lg px-3 py-1.5 text-xs w-40" />
-            <button onclick="fetchTrades()" class="text-xs px-2.5 py-1.5 rounded-lg bg-slate-800 text-blue-400 hover:text-blue-300">↻</button>
+            <h2 class="text-lg font-semibold text-white" id="feedHeading">Logged Trades</h2>
+            <span id="feedCountBadge" class="text-xs px-2 py-0.5 rounded-full bg-slate-800 text-slate-400">0</span>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="expandAllBtn" onclick="toggleExpandAll()"
+              class="text-xs px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">
+              ⤢ Expand All
+            </button>
+            <button onclick="fetchTrades()" title="Refresh"
+              class="text-xs px-2.5 py-1.5 rounded-lg bg-slate-800 text-blue-400 hover:text-blue-300">↻</button>
           </div>
         </div>
 
-        <div id="tradesFeed" class="space-y-4">
+        <!-- Smart Filter Bar: Exact Date + Concept + Keyword -->
+        <div class="card rounded-xl p-3 mb-4 flex flex-wrap items-center gap-2">
+          <div class="flex items-center gap-1.5">
+            <span class="text-[11px] text-slate-400">Date:</span>
+            <input type="date" id="dateFilterInput" onchange="setDateFilter(this.value)"
+              class="rounded-lg px-2.5 py-1 text-xs" title="Jump to a specific trading day" />
+          </div>
+
+          <select id="conceptFilter" onchange="resetLimitAndRender()" class="rounded-lg px-2.5 py-1 text-xs">
+            <option value="">All Concepts</option>
+          </select>
+
+          <input type="text" id="searchInput" oninput="resetLimitAndRender()" placeholder="Search symbol or notes..."
+            class="rounded-lg px-3 py-1 text-xs flex-1 min-w-[140px]" />
+
+          <button id="clearFiltersBtn" onclick="clearAllFeedFilters()"
+            class="hidden text-xs px-2.5 py-1 rounded-lg bg-rose-500/15 text-rose-300 border border-rose-500/30 hover:bg-rose-500/25 transition">
+            ✕ Reset
+          </button>
+        </div>
+
+        <!-- Active Day Banner (when a calendar date is clicked) -->
+        <div id="activeDayBanner" class="hidden mb-3 px-3.5 py-2 rounded-lg bg-blue-500/15 border border-blue-500/30 flex items-center justify-between text-xs text-blue-200">
+          <span id="activeDayText">Showing trades for selected date</span>
+          <button onclick="setDateFilter('')" class="text-blue-300 hover:text-white font-medium underline">Show Full Period</button>
+        </div>
+
+        <!-- Compact Collapsible Trade List -->
+        <div id="tradesFeed" class="space-y-2.5">
           <div class="card rounded-xl p-8 text-center text-sm text-slate-400">Loading your trades...</div>
+        </div>
+
+        <!-- Load More Pagination Button -->
+        <div id="loadMoreWrap" class="hidden mt-4 text-center">
+          <button onclick="loadMoreTrades()"
+            class="px-4 py-2 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+            Load Older Trades
+          </button>
         </div>
       </div>
 
@@ -369,11 +409,27 @@
     let activeTimeframe = 'MONTH';
     let equityChart = null;
 
+    // Smart View & Filter State
+    let selectedDateFilter = '';
+    let expandedTradeIds = new Set();
+    let expandAllMode = false;
+    let visibleLimit = 20;
+
     // Initialize defaults
     const today = new Date();
     document.getElementById('tradeDate').valueAsDate = today;
     document.getElementById('monthPicker').value = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
     updateAiKeyBadge();
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
 
     // API Key Storage Helpers
     function getGeminiKey() {
@@ -453,12 +509,8 @@ Rules:
       return Array.isArray(parsed.concepts) ? parsed.concepts.slice(0, 4) : null;
     }
 
-    // Analyze a single existing trade
     async function analyzeSingleTrade(id) {
-      if (!getGeminiKey()) {
-        openApiModal();
-        return;
-      }
+      if (!getGeminiKey()) { openApiModal(); return; }
       const trade = allTrades.find(t => t.id === id);
       if (!trade) return;
 
@@ -481,12 +533,8 @@ Rules:
       }
     }
 
-    // Batch-tag all untagged trades
     async function tagAllUntagged() {
-      if (!getGeminiKey()) {
-        openApiModal();
-        return;
-      }
+      if (!getGeminiKey()) { openApiModal(); return; }
       const untagged = allTrades.filter(t => (!t.ai_concepts || t.ai_concepts.length === 0) && t.reason && t.reason.trim().length > 3);
       if (untagged.length === 0) {
         alert('All trades with notes are already tagged!');
@@ -504,9 +552,7 @@ Rules:
             await db.from('trades').update({ ai_concepts: concepts }).eq('id', untagged[i].id);
             untagged[i].ai_concepts = concepts;
           }
-        } catch (e) {
-          console.error(e);
-        }
+        } catch (e) { console.error(e); }
       }
 
       btn.disabled = false;
@@ -514,12 +560,8 @@ Rules:
       await fetchTrades();
     }
 
-    // Generate Deep AI Pattern Audit
     async function runPatternAudit() {
-      if (!getGeminiKey()) {
-        openApiModal();
-        return;
-      }
+      if (!getGeminiKey()) { openApiModal(); return; }
       const filtered = getFilteredTrades();
       if (filtered.length === 0) {
         alert('Log at least 1 trade in this timeframe first.');
@@ -580,6 +622,10 @@ Structure your response cleanly with these 3 short bullet sections (no fluff):
       const [y, m, d] = dateStr.split('-').map(Number);
       return new Date(y, m - 1, d);
     }
+    function formatPrettyDate(dateStr) {
+      const d = parseLocalDate(dateStr);
+      return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+    }
     function formatRupees(val, showSign = true) {
       const num = Number(val) || 0;
       const absFormatted = Math.abs(Math.round(num)).toLocaleString('en-IN');
@@ -597,9 +643,13 @@ Structure your response cleanly with these 3 short bullet sections (no fluff):
       return `${sign}₹${Math.round(abs)}`;
     }
 
-    // Timeframe Switcher
+    // Timeframe & Month Change Controls
     function setTimeframe(tf) {
       activeTimeframe = tf;
+      selectedDateFilter = '';
+      document.getElementById('dateFilterInput').value = '';
+      visibleLimit = 20;
+
       ['WEEK', 'MONTH', 'ALL'].forEach(key => {
         const btn = document.getElementById(`tf${key.charAt(0) + key.slice(1).toLowerCase()}`);
         btn.className = key === tf
@@ -607,6 +657,84 @@ Structure your response cleanly with these 3 short bullet sections (no fluff):
           : 'px-3 py-1 rounded-md text-slate-400 hover:text-white transition';
       });
       renderDashboard();
+    }
+
+    function onMonthChange() {
+      selectedDateFilter = '';
+      document.getElementById('dateFilterInput').value = '';
+      visibleLimit = 20;
+      renderDashboard();
+    }
+
+    // Date Drill-Down (from Calendar or Date Input)
+    function toggleDateFilter(dateStr) {
+      if (selectedDateFilter === dateStr) {
+        setDateFilter('');
+      } else {
+        setDateFilter(dateStr, true);
+      }
+    }
+
+    function setDateFilter(dateStr, scrollToFeed = false) {
+      selectedDateFilter = dateStr || '';
+      document.getElementById('dateFilterInput').value = selectedDateFilter;
+      visibleLimit = 20;
+
+      // Auto-expand that day's trades so you immediately see why you took them
+      if (selectedDateFilter) {
+        allTrades
+          .filter(t => t.trade_date === selectedDateFilter)
+          .forEach(t => expandedTradeIds.add(t.id));
+      }
+
+      renderCalendar();
+      renderFeed();
+
+      if (scrollToFeed && selectedDateFilter) {
+        document.getElementById('journalSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }
+
+    function clearAllFeedFilters() {
+      selectedDateFilter = '';
+      document.getElementById('dateFilterInput').value = '';
+      document.getElementById('conceptFilter').value = '';
+      document.getElementById('searchInput').value = '';
+      visibleLimit = 20;
+      renderCalendar();
+      renderFeed();
+    }
+
+    function resetLimitAndRender() {
+      visibleLimit = 20;
+      renderFeed();
+    }
+
+    function loadMoreTrades() {
+      visibleLimit += 20;
+      renderFeed();
+    }
+
+    function toggleTradeExpand(id) {
+      if (expandedTradeIds.has(id)) {
+        expandedTradeIds.delete(id);
+      } else {
+        expandedTradeIds.add(id);
+      }
+      renderFeed();
+    }
+
+    function toggleExpandAll() {
+      expandAllMode = !expandAllMode;
+      const btn = document.getElementById('expandAllBtn');
+      if (expandAllMode) {
+        allTrades.forEach(t => expandedTradeIds.add(t.id));
+        btn.textContent = '⤡ Collapse All';
+      } else {
+        expandedTradeIds.clear();
+        btn.textContent = '⤢ Expand All';
+      }
+      renderFeed();
     }
 
     function getFilteredTrades() {
@@ -691,7 +819,7 @@ Structure your response cleanly with these 3 short bullet sections (no fluff):
       if (entries.length === 0) {
         container.innerHTML = `
           <div class="text-xs text-slate-400 py-6 text-center bg-[#0b0f19] rounded-lg border border-slate-800/80">
-            No AI concepts tagged in this timeframe yet. Click <span class="text-purple-300 font-medium">✨ Analyze</span> on any trade below!
+            No AI concepts tagged in this timeframe yet. Expand any trade below and click <span class="text-purple-300 font-medium">✨ Extract AI Concepts</span>!
           </div>`;
         return;
       }
@@ -708,7 +836,7 @@ Structure your response cleanly with these 3 short bullet sections (no fluff):
             class="p-3 rounded-lg bg-[#0b0f19] border border-slate-800 hover:border-purple-500/40 cursor-pointer transition">
             <div class="flex items-center justify-between text-xs mb-1.5">
               <div class="flex items-center gap-2">
-                <span class="font-semibold text-white">${concept}</span>
+                <span class="font-semibold text-white">${escapeHtml(concept)}</span>
                 <span class="px-2 py-0.5 rounded-full text-[10px] bg-purple-500/15 text-purple-300 border border-purple-500/30">
                   ${stat.count} trade${stat.count > 1 ? 's' : ''}
                 </span>
@@ -733,13 +861,14 @@ Structure your response cleanly with these 3 short bullet sections (no fluff):
       allTrades.forEach(t => (t.ai_concepts || []).forEach(c => allConcepts.add(c)));
 
       select.innerHTML = '<option value="">All Concepts</option>' +
-        Array.from(allConcepts).sort().map(c => `<option value="${c}">${c}</option>`).join('');
+        Array.from(allConcepts).sort().map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
       select.value = currentVal;
     }
 
     function filterByConcept(concept) {
       const select = document.getElementById('conceptFilter');
       select.value = select.value === concept ? '' : concept;
+      visibleLimit = 20;
       renderFeed();
     }
 
@@ -793,7 +922,7 @@ Structure your response cleanly with these 3 short bullet sections (no fluff):
       });
     }
 
-    // Calendar Heatmap
+    // Interactive Calendar Heatmap (Click any date to inspect that day's trades)
     function renderCalendar() {
       const selectedMonth = document.getElementById('monthPicker').value;
       const [year, month] = selectedMonth.split('-').map(Number);
@@ -831,13 +960,19 @@ Structure your response cleanly with these 3 short bullet sections (no fluff):
           } else {
             const dateKey = `${year}-${String(month).padStart(2, '0')}-${String(dayCursor).padStart(2, '0')}`;
             const entry = dailyMap[dateKey];
+            const isSelectedDay = selectedDateFilter === dateKey;
+            const ringClass = isSelectedDay ? 'ring-2 ring-blue-400' : '';
+
+            cell.onclick = () => toggleDateFilter(dateKey);
+            cell.title = `Click to view trades on ${dateKey}`;
+
             if (entry) {
               weekPnl += entry.pnl; weekTrades += entry.count;
               const isWin = entry.pnl >= 0;
-              cell.className = `h-14 rounded-lg p-1.5 flex flex-col justify-between border ${isWin ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300' : 'bg-rose-500/15 border-rose-500/40 text-rose-300'}`;
+              cell.className = `h-14 rounded-lg p-1.5 flex flex-col justify-between border cursor-pointer hover:brightness-110 transition ${ringClass} ${isWin ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300' : 'bg-rose-500/15 border-rose-500/40 text-rose-300'}`;
               cell.innerHTML = `<div class="flex justify-between items-center text-[10px] opacity-80"><span>${dayCursor}</span><span>${entry.count}t</span></div><div class="text-[11px] font-bold truncate">${formatCompactRupees(entry.pnl)}</div>`;
             } else {
-              cell.className = 'h-14 rounded-lg p-1.5 bg-[#0b0f19] border border-slate-800/80 text-slate-500 flex flex-col justify-between';
+              cell.className = `h-14 rounded-lg p-1.5 bg-[#0b0f19] border border-slate-800/80 text-slate-500 flex flex-col justify-between cursor-pointer hover:border-slate-600 transition ${ringClass}`;
               cell.innerHTML = `<span class="text-[10px]">${dayCursor}</span>`;
             }
           }
@@ -1111,74 +1246,135 @@ Structure your response cleanly with these 3 short bullet sections (no fluff):
       renderDashboard();
     }
 
-    // Render Trades Feed with Edit Button & AI Concept Pills
+    // Smart Compact + Expandable Trade Feed
     function renderFeed() {
       const feed = document.getElementById('tradesFeed');
       const query = document.getElementById('searchInput').value.trim().toLowerCase();
       const selectedConcept = document.getElementById('conceptFilter').value;
 
-      const visibleTrades = allTrades.filter(t => {
+      // Start from active period (Month / Week / All Time), or all trades if searching a specific date
+      const basePool = selectedDateFilter ? allTrades : getFilteredTrades();
+
+      const visibleTrades = basePool.filter(t => {
+        const matchesDate = !selectedDateFilter || t.trade_date === selectedDateFilter;
         const matchesQuery = !query || t.symbol.toLowerCase().includes(query) || (t.reason && t.reason.toLowerCase().includes(query));
         const matchesConcept = !selectedConcept || (t.ai_concepts && t.ai_concepts.includes(selectedConcept));
-        return matchesQuery && matchesConcept;
+        return matchesDate && matchesQuery && matchesConcept;
       });
 
+      // Update Heading & Filter Indicators
+      const selectedMonth = document.getElementById('monthPicker').value;
+      const [y, m] = selectedMonth.split('-').map(Number);
+      const monthLabel = new Date(y, m - 1, 1).toLocaleString('en-US', { month: 'short', year: 'numeric' });
+      const headingMap = { WEEK: 'This Week’s Trades', MONTH: `${monthLabel} Trades`, ALL: 'All Logged Trades' };
+
+      document.getElementById('feedHeading').textContent = selectedDateFilter
+        ? `Trades on ${formatPrettyDate(selectedDateFilter)}`
+        : headingMap[activeTimeframe];
+      document.getElementById('feedCountBadge').textContent = visibleTrades.length;
+
+      const hasAnyFilter = Boolean(selectedDateFilter || query || selectedConcept);
+      document.getElementById('clearFiltersBtn').classList.toggle('hidden', !hasAnyFilter);
+
+      const dayBanner = document.getElementById('activeDayBanner');
+      if (selectedDateFilter) {
+        const dayTotal = visibleTrades.reduce((acc, t) => acc + (Number(t.pnl) || 0), 0);
+        document.getElementById('activeDayText').innerHTML =
+          `Inspecting <strong>${formatPrettyDate(selectedDateFilter)}</strong> (${visibleTrades.length} trade${visibleTrades.length === 1 ? '' : 's'}, Net: <strong>${formatRupees(dayTotal)}</strong>)`;
+        dayBanner.classList.remove('hidden');
+      } else {
+        dayBanner.classList.add('hidden');
+      }
+
       if (visibleTrades.length === 0) {
-        feed.innerHTML = `<div class="card rounded-xl p-8 text-center text-sm text-slate-400">No matching trades found.</div>`;
+        feed.innerHTML = `<div class="card rounded-xl p-8 text-center text-sm text-slate-400">No trades found for this period/filter.</div>`;
+        document.getElementById('loadMoreWrap').classList.add('hidden');
         return;
       }
 
-      feed.innerHTML = visibleTrades.map(trade => {
+      const pagedTrades = visibleTrades.slice(0, visibleLimit);
+      const hasMore = visibleTrades.length > visibleLimit;
+      document.getElementById('loadMoreWrap').classList.toggle('hidden', !hasMore);
+
+      feed.innerHTML = pagedTrades.map(trade => {
         const isProfit = Number(trade.pnl) >= 0;
         const pnlFormatted = formatRupees(trade.pnl);
         const dirBadge = trade.direction === 'LONG'
           ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
           : 'bg-rose-500/15 text-rose-300 border-rose-500/30';
 
+        const isExpanded = expandedTradeIds.has(trade.id);
         const concepts = trade.ai_concepts || [];
-        const conceptsHtml = concepts.length > 0
-          ? `<div class="flex flex-wrap items-center gap-1.5 mb-3">
-              ${concepts.map(c => `
-                <span onclick="filterByConcept('${c.replace(/'/g, "\\'")}')"
-                  class="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-purple-500/15 text-purple-300 border border-purple-500/30 cursor-pointer hover:bg-purple-500/25">
-                  ✦ ${c}
-                </span>
-              `).join('')}
-              <button id="analyze-btn-${trade.id}" onclick="analyzeSingleTrade(${trade.id})"
-                class="text-[10px] text-slate-500 hover:text-purple-300 ml-1">↻ Re-tag</button>
-            </div>`
-          : `<div class="mb-3">
-              <button id="analyze-btn-${trade.id}" onclick="analyzeSingleTrade(${trade.id})"
-                class="text-[11px] px-2.5 py-1 rounded-md bg-purple-500/10 hover:bg-purple-500/20 text-purple-300 border border-purple-500/30 transition">
-                ✨ Extract AI Concepts
-              </button>
-            </div>`;
+        const safeReason = escapeHtml(trade.reason || '');
+
+        const compactTagsHtml = concepts.length > 0
+          ? concepts.map(c => `
+              <span onclick="event.stopPropagation(); filterByConcept('${c.replace(/'/g, "\\'")}')"
+                class="text-[10px] font-medium px-2 py-0.5 rounded-full bg-purple-500/15 text-purple-300 border border-purple-500/30 hover:bg-purple-500/25">
+                ✦ ${escapeHtml(c)}
+              </span>
+            `).join('')
+          : '';
 
         return `
-          <div class="card rounded-xl p-5 transition hover:border-slate-700">
-            <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
-              <div class="flex items-center gap-2.5">
-                <span class="font-bold text-white text-base">${trade.symbol}</span>
-                <span class="text-[11px] font-semibold px-2 py-0.5 rounded border ${dirBadge}">${trade.direction}</span>
-                <span class="text-xs text-slate-400">${trade.trade_date}</span>
+          <div class="card rounded-xl transition hover:border-slate-700 overflow-hidden ${isExpanded ? 'border-slate-700 bg-[#151c2b]' : ''}">
+            <!-- Compact Clickable Row Header -->
+            <div onclick="toggleTradeExpand(${trade.id})" class="p-3.5 cursor-pointer select-none">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="text-xs font-mono text-slate-400">${trade.trade_date}</span>
+                  <span class="font-bold text-white text-sm">${escapeHtml(trade.symbol)}</span>
+                  <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded border ${dirBadge}">${trade.direction}</span>
+                  ${trade.screenshot_url ? `<span title="Includes chart screenshot" class="text-[11px] text-slate-400">📷</span>` : ''}
+                  ${compactTagsHtml}
+                </div>
+
+                <div class="flex items-center gap-2.5">
+                  <span class="font-bold text-sm ${isProfit ? 'text-emerald-400' : 'text-rose-400'}">${pnlFormatted}</span>
+                  <span class="text-xs text-slate-500 w-4 text-center">${isExpanded ? '▲' : '▼'}</span>
+                </div>
               </div>
-              <div class="flex items-center gap-2.5">
-                <span class="font-bold text-base ${isProfit ? 'text-emerald-400' : 'text-rose-400'}">${pnlFormatted}</span>
-                <button onclick="openEditModal(${trade.id})" title="Edit trade"
-                  class="text-xs px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition">✎ Edit</button>
-                <button onclick="deleteTrade(${trade.id})" title="Delete trade"
-                  class="text-xs px-1.5 py-0.5 rounded text-slate-500 hover:text-rose-400 transition">✕</button>
-              </div>
+
+              <!-- 1-Line Reason Preview when Collapsed -->
+              ${!isExpanded && safeReason ? `
+                <p class="text-xs text-slate-400 truncate mt-1.5 pr-6">${safeReason}</p>
+              ` : ''}
             </div>
 
-            ${conceptsHtml}
+            <!-- Expanded Details Drawer -->
+            ${isExpanded ? `
+              <div class="px-4 pb-4 pt-2 border-t border-slate-800/80 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <button id="analyze-btn-${trade.id}" onclick="event.stopPropagation(); analyzeSingleTrade(${trade.id})"
+                    class="text-[11px] px-2.5 py-1 rounded-md bg-purple-500/10 hover:bg-purple-500/20 text-purple-300 border border-purple-500/30 transition">
+                    ${concepts.length > 0 ? '↻ Re-tag AI Concepts' : '✨ Extract AI Concepts'}
+                  </button>
 
-            ${trade.reason ? `<p class="text-sm text-slate-300 leading-relaxed mb-3 whitespace-pre-line">${trade.reason}</p>` : ''}
+                  <div class="flex items-center gap-2">
+                    <button onclick="event.stopPropagation(); openEditModal(${trade.id})"
+                      class="text-xs px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-200 transition">
+                      ✎ Edit Trade
+                    </button>
+                    <button onclick="event.stopPropagation(); deleteTrade(${trade.id})"
+                      class="text-xs px-2.5 py-1 rounded-md bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 transition">
+                      🗑 Delete
+                    </button>
+                  </div>
+                </div>
 
-            ${trade.screenshot_url ? `
-              <div class="mt-2">
-                <img src="${trade.screenshot_url}" onclick="openModal('${trade.screenshot_url}')"
-                  class="rounded-lg max-h-64 w-full object-cover border border-slate-800 cursor-zoom-in hover:opacity-95 transition" />
+                ${safeReason ? `
+                  <div class="bg-[#0b0f19] rounded-lg p-3 border border-slate-800/80">
+                    <div class="text-[10px] uppercase tracking-wider text-slate-500 mb-1">Trade Logic & Reason</div>
+                    <p class="text-sm text-slate-200 leading-relaxed whitespace-pre-line">${safeReason}</p>
+                  </div>
+                ` : '<p class="text-xs text-slate-500 italic">No written notes for this trade.</p>'}
+
+                ${trade.screenshot_url ? `
+                  <div>
+                    <img src="${trade.screenshot_url}" onclick="event.stopPropagation(); openModal('${trade.screenshot_url}')"
+                      class="rounded-lg max-h-80 w-full object-contain bg-[#0b0f19] border border-slate-800 cursor-zoom-in hover:opacity-95 transition" />
+                  </div>
+                ` : ''}
               </div>
             ` : ''}
           </div>
@@ -1189,6 +1385,7 @@ Structure your response cleanly with these 3 short bullet sections (no fluff):
     async function deleteTrade(id) {
       if (!confirm('Delete this trade log?')) return;
       await db.from('trades').delete().eq('id', id);
+      expandedTradeIds.delete(id);
       fetchTrades();
     }
 
