@@ -112,7 +112,7 @@
       </div>
     </section>
 
-    <!-- NEW STEP 4: AI Core Concepts & Repeating Patterns Section -->
+    <!-- AI Core Concepts & Repeating Patterns Section -->
     <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
       <!-- Core Concepts Leaderboard (7 cols) -->
       <div class="lg:col-span-7 card rounded-xl p-5">
@@ -251,6 +251,90 @@
     </section>
   </main>
 
+  <!-- Edit Trade Modal -->
+  <div id="editModal" class="fixed inset-0 bg-black/80 hidden z-50 flex items-center justify-center p-4">
+    <div class="card rounded-xl max-w-lg w-full p-6 space-y-4 shadow-2xl overflow-y-auto max-h-[90vh]">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <h3 class="text-base font-semibold text-white">Edit Trade Entry</h3>
+        <button onclick="closeEditModal()" class="text-slate-400 hover:text-white text-sm">✕</button>
+      </div>
+
+      <form id="editTradeForm" class="space-y-4">
+        <input type="hidden" id="editTradeId" />
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-400 mb-1">Trade Date</label>
+            <input type="date" id="editTradeDate" required class="w-full rounded-lg px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-400 mb-1">Symbol / Strike</label>
+            <input type="text" id="editSymbol" required class="w-full rounded-lg px-3 py-2 text-sm uppercase" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-400 mb-1">Direction</label>
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" id="editBtnLong" onclick="setEditDirection('LONG')"
+                class="py-2 rounded-lg text-xs font-semibold border border-emerald-500/50 bg-emerald-500/20 text-emerald-300 transition">
+                LONG
+              </button>
+              <button type="button" id="editBtnShort" onclick="setEditDirection('SHORT')"
+                class="py-2 rounded-lg text-xs font-semibold border border-slate-700 bg-slate-900 text-slate-400 transition">
+                SHORT
+              </button>
+            </div>
+            <input type="hidden" id="editDirection" value="LONG" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-slate-400 mb-1">Net P&L (₹)</label>
+            <input type="number" step="0.01" id="editPnl" required class="w-full rounded-lg px-3 py-2 text-sm" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-slate-400 mb-1">Trade Logic / Reason</label>
+          <textarea id="editReason" rows="4" class="w-full rounded-lg px-3 py-2 text-sm"></textarea>
+        </div>
+
+        <!-- Existing or New Screenshot -->
+        <div class="space-y-2">
+          <label class="block text-xs font-medium text-slate-400">Chart Screenshot</label>
+
+          <div id="editCurrentImgBox" class="hidden bg-[#0b0f19] p-2.5 rounded-lg border border-slate-800 space-y-2">
+            <img id="editCurrentImg" class="rounded max-h-36 object-contain border border-slate-700" />
+            <label class="flex items-center gap-2 text-xs text-rose-400 cursor-pointer">
+              <input type="checkbox" id="editRemoveImg" class="rounded" />
+              Remove existing screenshot
+            </label>
+          </div>
+
+          <input type="file" id="editScreenshot" accept="image/*"
+            class="w-full text-xs text-slate-400 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-slate-800 file:text-blue-400 hover:file:bg-slate-700 cursor-pointer" />
+          <p class="text-[11px] text-slate-500">Choose a new file only if you want to replace the current chart.</p>
+        </div>
+
+        <label class="flex items-center gap-2 text-xs text-purple-300 cursor-pointer pt-1">
+          <input type="checkbox" id="editReTagAi" class="rounded" />
+          ✨ Re-extract AI concepts from updated notes
+        </label>
+
+        <div id="editAlert" class="hidden text-xs p-3 rounded-lg"></div>
+
+        <div class="flex justify-end gap-2 pt-2 border-t border-slate-800">
+          <button type="button" onclick="closeEditModal()" class="px-4 py-2 rounded-lg text-xs text-slate-400 hover:text-white">Cancel</button>
+          <button type="submit" id="editSubmitBtn"
+            class="px-5 py-2 rounded-lg text-xs bg-blue-600 hover:bg-blue-500 text-white font-medium shadow-lg shadow-blue-600/20">
+            Save Changes
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- Gemini API Key Modal -->
   <div id="apiModal" class="fixed inset-0 bg-black/80 hidden z-50 flex items-center justify-center p-4">
     <div class="card rounded-xl max-w-md w-full p-6 space-y-4 shadow-2xl">
@@ -325,7 +409,6 @@
       const apiKey = getGeminiKey();
       if (!apiKey || !trade.reason || trade.reason.trim().length < 4) return null;
 
-      // Gather existing concepts so Gemini keeps naming consistent
       const existingSet = new Set();
       allTrades.forEach(t => (t.ai_concepts || []).forEach(c => existingSet.add(c)));
       const existingList = Array.from(existingSet);
@@ -394,7 +477,7 @@ Rules:
       } catch (err) {
         alert(`AI Tagging failed: ${err.message}`);
       } finally {
-        if (btn) { btn.disabled = false; btn.textContent = '✨ Re-tag'; }
+        if (btn) { btn.disabled = false; btn.textContent = '↻ Re-tag'; }
       }
     }
 
@@ -419,7 +502,7 @@ Rules:
           const concepts = await extractConceptsWithAI(untagged[i]);
           if (concepts && concepts.length > 0) {
             await db.from('trades').update({ ai_concepts: concepts }).eq('id', untagged[i].id);
-            untagged[i].ai_concepts = concepts; // Update in-memory so next trade reuses tags
+            untagged[i].ai_concepts = concepts;
           }
         } catch (e) {
           console.error(e);
@@ -777,7 +860,7 @@ Structure your response cleanly with these 3 short bullet sections (no fluff):
       }
     }
 
-    // Form Controls
+    // New Trade Form Controls
     function setDirection(dir) {
       document.getElementById('direction').value = dir;
       const btnLong = document.getElementById('btnLong');
@@ -824,6 +907,19 @@ Structure your response cleanly with these 3 short bullet sections (no fluff):
       });
     }
 
+    async function uploadScreenshotFile(file, symbol) {
+      const compressedBlob = await compressImage(file);
+      const fileName = `${Date.now()}_${symbol.replace(/[^a-zA-Z0-9]/g, '_')}.jpg`;
+
+      const { error: uploadError } = await db.storage
+        .from('screenshots')
+        .upload(fileName, compressedBlob, { contentType: 'image/jpeg' });
+      if (uploadError) throw new Error(`Screenshot upload failed: ${uploadError.message}`);
+
+      const { data: publicUrlData } = db.storage.from('screenshots').getPublicUrl(fileName);
+      return publicUrlData.publicUrl;
+    }
+
     function showAlert(msg, isError = false) {
       const el = document.getElementById('formAlert');
       el.textContent = msg;
@@ -831,7 +927,7 @@ Structure your response cleanly with these 3 short bullet sections (no fluff):
       el.classList.remove('hidden');
     }
 
-    // Save Trade + Auto AI Concept Extraction
+    // Save New Trade
     document.getElementById('tradeForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const btn = document.getElementById('submitBtn');
@@ -852,19 +948,9 @@ Structure your response cleanly with these 3 short bullet sections (no fluff):
 
         if (fileInput.files.length > 0) {
           btn.textContent = 'Uploading screenshot...';
-          const compressedBlob = await compressImage(fileInput.files[0]);
-          const fileName = `${Date.now()}_${symbol.replace(/[^a-zA-Z0-9]/g, '_')}.jpg`;
-
-          const { error: uploadError } = await db.storage
-            .from('screenshots')
-            .upload(fileName, compressedBlob, { contentType: 'image/jpeg' });
-          if (uploadError) throw new Error(`Screenshot upload failed: ${uploadError.message}`);
-
-          const { data: publicUrlData } = db.storage.from('screenshots').getPublicUrl(fileName);
-          screenshot_url = publicUrlData.publicUrl;
+          screenshot_url = await uploadScreenshotFile(fileInput.files[0], symbol);
         }
 
-        // Run AI Concept Extraction if API key is configured
         if (getGeminiKey() && reason.length > 3) {
           btn.textContent = '✦ Extracting AI concepts...';
           try {
@@ -897,6 +983,112 @@ Structure your response cleanly with these 3 short bullet sections (no fluff):
       }
     });
 
+    // EDIT TRADE MODAL LOGIC
+    function setEditDirection(dir) {
+      document.getElementById('editDirection').value = dir;
+      const btnLong = document.getElementById('editBtnLong');
+      const btnShort = document.getElementById('editBtnShort');
+      if (dir === 'LONG') {
+        btnLong.className = 'py-2 rounded-lg text-xs font-semibold border border-emerald-500/50 bg-emerald-500/20 text-emerald-300 transition';
+        btnShort.className = 'py-2 rounded-lg text-xs font-semibold border border-slate-700 bg-slate-900 text-slate-400 transition';
+      } else {
+        btnShort.className = 'py-2 rounded-lg text-xs font-semibold border border-rose-500/50 bg-rose-500/20 text-rose-300 transition';
+        btnLong.className = 'py-2 rounded-lg text-xs font-semibold border border-slate-700 bg-slate-900 text-slate-400 transition';
+      }
+    }
+
+    function openEditModal(id) {
+      const trade = allTrades.find(t => t.id === id);
+      if (!trade) return;
+
+      document.getElementById('editTradeId').value = trade.id;
+      document.getElementById('editTradeDate').value = trade.trade_date;
+      document.getElementById('editSymbol').value = trade.symbol;
+      setEditDirection(trade.direction);
+      document.getElementById('editPnl').value = trade.pnl;
+      document.getElementById('editReason').value = trade.reason || '';
+      document.getElementById('editScreenshot').value = '';
+      document.getElementById('editRemoveImg').checked = false;
+      document.getElementById('editReTagAi').checked = false;
+      document.getElementById('editAlert').classList.add('hidden');
+
+      const imgBox = document.getElementById('editCurrentImgBox');
+      if (trade.screenshot_url) {
+        document.getElementById('editCurrentImg').src = trade.screenshot_url;
+        imgBox.classList.remove('hidden');
+      } else {
+        imgBox.classList.add('hidden');
+      }
+
+      document.getElementById('editModal').classList.remove('hidden');
+    }
+
+    function closeEditModal() {
+      document.getElementById('editModal').classList.add('hidden');
+    }
+
+    document.getElementById('editTradeForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const id = Number(document.getElementById('editTradeId').value);
+      const existingTrade = allTrades.find(t => t.id === id);
+      if (!existingTrade) return;
+
+      const btn = document.getElementById('editSubmitBtn');
+      const alertBox = document.getElementById('editAlert');
+      btn.disabled = true;
+      btn.textContent = 'Saving...';
+      alertBox.classList.add('hidden');
+
+      try {
+        const trade_date = document.getElementById('editTradeDate').value;
+        const symbol = document.getElementById('editSymbol').value.trim().toUpperCase();
+        const direction = document.getElementById('editDirection').value;
+        const pnl = parseFloat(document.getElementById('editPnl').value);
+        const reason = document.getElementById('editReason').value.trim();
+        const newFile = document.getElementById('editScreenshot').files[0];
+        const removeImg = document.getElementById('editRemoveImg').checked;
+        const reTagAi = document.getElementById('editReTagAi').checked;
+
+        let screenshot_url = existingTrade.screenshot_url || null;
+        if (removeImg) {
+          screenshot_url = null;
+        }
+        if (newFile) {
+          btn.textContent = 'Uploading new chart...';
+          screenshot_url = await uploadScreenshotFile(newFile, symbol);
+        }
+
+        let ai_concepts = existingTrade.ai_concepts || null;
+        if (reTagAi && getGeminiKey() && reason.length > 3) {
+          btn.textContent = '✦ Updating AI tags...';
+          try {
+            const newTags = await extractConceptsWithAI({ symbol, direction, pnl, reason });
+            if (newTags) ai_concepts = newTags;
+          } catch (aiErr) {
+            console.warn('AI re-tag skipped:', aiErr.message);
+          }
+        }
+
+        btn.textContent = 'Updating database...';
+        const { error } = await db
+          .from('trades')
+          .update({ trade_date, symbol, direction, pnl, reason, screenshot_url, ai_concepts })
+          .eq('id', id);
+
+        if (error) throw error;
+
+        closeEditModal();
+        await fetchTrades();
+      } catch (err) {
+        alertBox.textContent = `Update failed: ${err.message}`;
+        alertBox.className = 'text-xs p-3 rounded-lg bg-rose-500/15 text-rose-300 border border-rose-500/30';
+        alertBox.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Save Changes';
+      }
+    });
+
     // Fetch Trades
     async function fetchTrades() {
       const statusBadge = document.getElementById('connectionStatus');
@@ -919,7 +1111,7 @@ Structure your response cleanly with these 3 short bullet sections (no fluff):
       renderDashboard();
     }
 
-    // Render Trades Feed with AI Concept Pills
+    // Render Trades Feed with Edit Button & AI Concept Pills
     function renderFeed() {
       const feed = document.getElementById('tradesFeed');
       const query = document.getElementById('searchInput').value.trim().toLowerCase();
@@ -970,9 +1162,12 @@ Structure your response cleanly with these 3 short bullet sections (no fluff):
                 <span class="text-[11px] font-semibold px-2 py-0.5 rounded border ${dirBadge}">${trade.direction}</span>
                 <span class="text-xs text-slate-400">${trade.trade_date}</span>
               </div>
-              <div class="flex items-center gap-3">
+              <div class="flex items-center gap-2.5">
                 <span class="font-bold text-base ${isProfit ? 'text-emerald-400' : 'text-rose-400'}">${pnlFormatted}</span>
-                <button onclick="deleteTrade(${trade.id})" title="Delete trade" class="text-xs text-slate-500 hover:text-rose-400">✕</button>
+                <button onclick="openEditModal(${trade.id})" title="Edit trade"
+                  class="text-xs px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition">✎ Edit</button>
+                <button onclick="deleteTrade(${trade.id})" title="Delete trade"
+                  class="text-xs px-1.5 py-0.5 rounded text-slate-500 hover:text-rose-400 transition">✕</button>
               </div>
             </div>
 
