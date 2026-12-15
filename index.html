@@ -119,7 +119,7 @@
       </div>
     </section>
 
-    <!-- Primary Workspace: Log Entry (Left) + Smart Journal Explorer & Calendar (Right) -->
+    <!-- Primary Workspace: Log Entry (Left) + Smart Journal Explorer (Right) -->
     <section id="journalSection" class="grid grid-cols-1 lg:grid-cols-12 gap-6">
 
       <!-- Left Column: Log Entry Form (5 cols) -->
@@ -131,7 +131,7 @@
               Trade Execution
             </span>
           </div>
-          <p class="text-xs text-slate-400 mb-5">Document an executed trade or a no-trade market study day.</p>
+          <p class="text-xs text-slate-400 mb-5">Write in Hinglish or rough shorthand—AI will polish & tag it cleanly.</p>
 
           <form id="tradeForm" class="space-y-4">
             <!-- 3-Way Entry Type Toggle -->
@@ -178,27 +178,64 @@
               <span class="text-[10px] text-amber-300/80">Won't affect Win Rate</span>
             </div>
 
-            <!-- Trade-Only Reason Field -->
-            <div id="tradeReasonGroup">
-              <label class="block text-xs font-medium text-slate-400 mb-1">Trade Logic / Reason</label>
-              <textarea id="reason" rows="3" placeholder="Why did you enter? What setup or liquidity/price action confirmation did you see?"
+            <!-- Trade-Only Reason Field + AI Rewrite Toolbar -->
+            <div id="tradeReasonGroup" class="space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <label class="block text-xs font-medium text-slate-400">Your Thoughts (Any Language)</label>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" id="undoTradePolishBtn" onclick="undoTradePolish()"
+                    class="hidden text-[11px] px-2 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">
+                    ↩ Restore Original
+                  </button>
+                  <button type="button" id="polishTradeBtn" onclick="polishTradeFormNotes()"
+                    class="text-[11px] px-2.5 py-1 rounded-md bg-purple-500/15 hover:bg-purple-500/25 text-purple-300 border border-purple-500/40 font-medium transition">
+                    ✨ Rewrite & Extract Idea
+                  </button>
+                </div>
+              </div>
+              <textarea id="reason" rows="3"
+                placeholder="Write freely in Hinglish or rough English: e.g. Market gap up khula aur upar SL nahi tha, buyers trap honge soch ke short kiya..."
                 class="w-full rounded-lg px-3 py-2 text-sm"></textarea>
             </div>
 
-            <!-- Study-Only 2-Part Reflection Fields -->
+            <!-- Study-Only 2-Part Reflection Fields + AI Rewrite Toolbar -->
             <div id="studyFieldsGroup" class="hidden space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-medium text-amber-300">Study Notes (Any Language)</span>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" id="undoStudyPolishBtn" onclick="undoStudyPolish()"
+                    class="hidden text-[11px] px-2 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">
+                    ↩ Restore Original
+                  </button>
+                  <button type="button" id="polishStudyBtn" onclick="polishStudyFormNotes()"
+                    class="text-[11px] px-2.5 py-1 rounded-md bg-purple-500/15 hover:bg-purple-500/25 text-purple-300 border border-purple-500/40 font-medium transition">
+                    ✨ Rewrite & Tag Notes
+                  </button>
+                </div>
+              </div>
+
               <div>
-                <label class="block text-xs font-medium text-amber-300 mb-1">Why No Trade / What Confusion Did You Have?</label>
+                <label class="block text-[11px] font-medium text-amber-300/90 mb-1">Why No Trade / What Confusion Did You Have?</label>
                 <textarea id="studyConfusion" rows="2"
-                  placeholder="e.g. Market opened with gap-up and stayed inside range. Hesitated on 10:15 AM breakout because..."
+                  placeholder="e.g. Gap up ke baad market tight range mein atak gaya, 10:15 breakout pe entry lene mein confusion tha..."
                   class="w-full rounded-lg px-3 py-2 text-sm border-amber-500/30 focus:border-amber-400"></textarea>
               </div>
               <div>
-                <label class="block text-xs font-medium text-emerald-300 mb-1">Observations & What Others Traded (Learnings)</label>
+                <label class="block text-[11px] font-medium text-emerald-300/90 mb-1">Observations & What Others Traded (Learnings)</label>
                 <textarea id="studyLearnings" rows="3"
-                  placeholder="e.g. Observed experienced traders wait for VWAP retest on Bank Nifty instead of chasing Nifty. Lesson: ..."
+                  placeholder="e.g. Doosre traders ne Nifty chhod ke Bank Nifty VWAP retest pe trade liya. Lesson: range mein wait karna better hai..."
                   class="w-full rounded-lg px-3 py-2 text-sm border-emerald-500/30 focus:border-emerald-400"></textarea>
               </div>
+            </div>
+
+            <!-- Live AI Preview Box (Shows Core Idea + Tags immediately after Rewrite) -->
+            <div id="aiPreviewBox" class="hidden rounded-xl p-3 bg-purple-950/25 border border-purple-500/35 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-[10px] font-semibold uppercase tracking-wider text-purple-300">✦ AI Core Thesis & Pattern Tags</span>
+                <button type="button" onclick="clearAiPreview()" class="text-[10px] text-slate-400 hover:text-white">✕</button>
+              </div>
+              <p id="aiPreviewCoreIdea" class="text-xs text-slate-200 font-medium"></p>
+              <div id="aiPreviewTags" class="flex flex-wrap gap-1.5"></div>
             </div>
 
             <!-- Chart Screenshot -->
@@ -210,6 +247,12 @@
                 <img id="imagePreview" class="rounded-lg max-h-40 border border-slate-700 object-contain" />
               </div>
             </div>
+
+            <!-- Auto-Polish Toggle on Save -->
+            <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer select-none">
+              <input type="checkbox" id="autoPolishOnSave" checked class="rounded accent-purple-500" />
+              <span>Auto-rewrite rough notes & extract core tags when saving</span>
+            </label>
 
             <div id="formAlert" class="hidden text-xs p-3 rounded-lg"></div>
 
@@ -261,7 +304,7 @@
               <option value="">All Concepts</option>
             </select>
 
-            <input type="text" id="searchInput" oninput="resetLimitAndRender()" placeholder="Search symbol, confusion, notes..."
+            <input type="text" id="searchInput" oninput="resetLimitAndRender()" placeholder="Search symbol, core idea, notes..."
               class="rounded-lg px-3 py-1.5 text-xs flex-1 min-w-[150px]" />
 
             <button id="clearFiltersBtn" onclick="clearAllFeedFilters()"
@@ -332,9 +375,9 @@
         <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
           <div>
             <h2 class="text-sm font-semibold text-white flex items-center gap-2">
-              <span class="text-purple-400">✦</span> Core Concepts & Repeating Patterns
+              <span class="text-purple-400">✦</span> Repeating Core Ideas & Setup Patterns
             </h2>
-            <p class="text-xs text-slate-400">Click any tag to filter matching trades or study days</p>
+            <p class="text-xs text-slate-400">Ranked by how often each idea repeats, win rate, and net P&L</p>
           </div>
           <button id="tagAllBtn" onclick="tagAllUntagged()"
             class="text-xs px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-purple-300 border border-purple-500/30 transition">
@@ -349,7 +392,7 @@
         <div>
           <div class="flex items-center justify-between mb-3">
             <h2 class="text-sm font-semibold text-white flex items-center gap-2">
-              <span class="text-amber-400">⚡</span> AI Pattern & Edge Audit
+              <span class="text-amber-400">⚡</span> Multi-Week Pattern & Edge Audit
             </h2>
             <button id="auditBtn" onclick="runPatternAudit()"
               class="text-xs px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-white font-medium transition shadow-lg shadow-purple-600/20">
@@ -357,11 +400,11 @@
             </button>
           </div>
           <p class="text-xs text-slate-400 mb-4">
-            Reviews both your executed trades and no-trade study observations to highlight your strongest edge, hesitation triggers, and next rule.
+            Synthesizes your trades and study days over weeks/months to reveal your top repeating entry reasons, profitable setups, and discipline gaps.
           </p>
 
           <div id="aiAuditOutput" class="text-xs text-slate-300 leading-relaxed bg-[#080c14] border border-slate-800 rounded-lg p-4 min-h-[160px] whitespace-pre-line">
-            Click <strong class="text-purple-300">Generate Insights</strong> to analyze your executed trades and study day learnings together.
+            Click <strong class="text-purple-300">Generate Insights</strong> to uncover the core ideas and patterns repeating across your journal.
           </div>
         </div>
       </div>
@@ -369,7 +412,7 @@
 
   </main>
 
-  <!-- Edit Entry Modal (Supports both Executed Trades and Study Days) -->
+  <!-- Edit Entry Modal (Supports AI Rewrite + Executed Trades & Study Days) -->
   <div id="editModal" class="fixed inset-0 bg-black/80 hidden z-50 flex items-center justify-center p-4">
     <div class="card rounded-xl max-w-lg w-full p-6 space-y-4 shadow-2xl overflow-y-auto max-h-[90vh]">
       <div class="flex items-center justify-between border-b border-slate-800 pb-3">
@@ -414,14 +457,27 @@
           </div>
         </div>
 
-        <!-- Trade-Only Reason in Edit Modal -->
-        <div id="editTradeReasonBox">
-          <label class="block text-xs font-medium text-slate-400 mb-1">Trade Logic / Reason</label>
+        <!-- Trade-Only Reason + Rewrite Button in Edit Modal -->
+        <div id="editTradeReasonBox" class="space-y-2">
+          <div class="flex items-center justify-between">
+            <label class="block text-xs font-medium text-slate-400">Trade Logic / Reason</label>
+            <button type="button" id="editPolishBtn" onclick="polishEditModalNotes()"
+              class="text-[11px] px-2.5 py-1 rounded-md bg-purple-500/15 hover:bg-purple-500/25 text-purple-300 border border-purple-500/40 transition">
+              ✨ Rewrite Precisely with AI
+            </button>
+          </div>
           <textarea id="editReason" rows="4" class="w-full rounded-lg px-3 py-2 text-sm"></textarea>
         </div>
 
-        <!-- Study-Only Fields in Edit Modal -->
+        <!-- Study-Only Fields + Rewrite Button in Edit Modal -->
         <div id="editStudyFieldsBox" class="hidden space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-medium text-amber-300">Study Day Notes</span>
+            <button type="button" id="editStudyPolishBtn" onclick="polishEditModalNotes()"
+              class="text-[11px] px-2.5 py-1 rounded-md bg-purple-500/15 hover:bg-purple-500/25 text-purple-300 border border-purple-500/40 transition">
+              ✨ Rewrite Precisely with AI
+            </button>
+          </div>
           <div>
             <label class="block text-xs font-medium text-amber-300 mb-1">Why No Trade / Confusion?</label>
             <textarea id="editStudyConfusion" rows="2" class="w-full rounded-lg px-3 py-2 text-sm"></textarea>
@@ -448,8 +504,8 @@
         </div>
 
         <label class="flex items-center gap-2 text-xs text-purple-300 cursor-pointer pt-1">
-          <input type="checkbox" id="editReTagAi" class="rounded" />
-          ✨ Re-run AI concept tags & coach assessment
+          <input type="checkbox" id="editReTagAi" checked class="rounded" />
+          ✨ Re-extract core concept tags on save
         </label>
 
         <div id="editAlert" class="hidden text-xs p-3 rounded-lg"></div>
@@ -497,13 +553,18 @@
 
     let allTrades = [];
     let activeTimeframe = 'MONTH';
-    let activeExplorerTab = 'EXECUTED'; // 'EXECUTED' or 'STUDY'
+    let activeExplorerTab = 'EXECUTED';
     let equityChart = null;
 
     let selectedDateFilter = '';
     let expandedTradeIds = new Set();
     let expandAllMode = false;
     let visibleLimit = 20;
+
+    // Undo buffers & cached AI preview for New Entry Form
+    let rawTradeReasonBackup = null;
+    let rawStudyBackup = null;
+    let cachedAiPreview = null; // { coreIdea, concepts, coach }
 
     // Initialize defaults
     const today = new Date();
@@ -521,7 +582,7 @@
         .replace(/'/g, '&#39;');
     }
 
-    // Study Entry Encoding/Decoding (Zero DB schema changes required!)
+    // Study Entry Encoding/Decoding
     const STUDY_PREFIX = '__STUDY_V1__:';
 
     function encodeStudyReason(confusion, learnings, coach = '') {
@@ -582,8 +643,8 @@
       closeApiModal();
     }
 
-    // Extract Concepts & Optional Study Coach Note via Gemini API
-    async function analyzeEntryWithAI(entry) {
+    // Core Gemini Helper: Rewrite + Core Thesis + Standardized Concept Tags
+    async function polishAndAnalyzeWithAI({ mode, symbol, pnl, rawReason, rawConfusion, rawLearnings }) {
       const apiKey = getGeminiKey();
       if (!apiKey) return null;
 
@@ -592,40 +653,52 @@
       const existingList = Array.from(existingSet);
 
       let prompt = '';
-      if (isStudyEntry(entry)) {
-        const study = decodeStudyReason(entry.reason);
-        if ((study.confusion + study.learnings).trim().length < 4) return null;
+      if (mode === 'STUDY') {
+        if ((rawConfusion + rawLearnings).trim().length < 4) return null;
+        prompt = `You are an expert Indian stock market & F&O trading editor and mentor.
+The trader wrote rough notes (possibly in Hinglish, Hindi, or shorthand) about a NO-TRADE / MARKET STUDY day.
 
-        prompt = `You are an expert Indian stock market & F&O trading mentor.
-Analyze this trader's NO-TRADE / MARKET STUDY entry:
-- Symbol / Market: ${entry.symbol}
-- Why No Trade / Confusion: "${study.confusion}"
-- Observations & What Others Traded (Learnings): "${study.learnings}"
-
+Market / Context: ${symbol || 'NIFTY 50'}
+Raw Confusion / Why No Trade: "${rawConfusion}"
+Raw Observations & Learnings: "${rawLearnings}"
 Existing concept tags in this journal: ${existingList.length ? JSON.stringify(existingList) : 'None yet'}
 
-Tasks:
-1. Extract 2 to 3 concise concept tags (2 to 4 words, Title Case), e.g. "Range Avoidance", "Entry Hesitation", "VWAP Setup Study", "Choppy Market Discipline", "Relative Strength Study". Reuse existing tags where appropriate.
-2. Write a sharp 2-sentence "coach" assessment evaluating whether sitting out was smart discipline or hesitation, and reinforcing their key lesson.
+Strict Rules:
+1. REWRITE both sections into crisp, concise, clear English trading notes WITHOUT distorting, exaggerating, or inventing any price levels, indicators, or logic the trader did not state. Keep 100% of their exact meaning.
+2. Extract 1 concise "core_idea" sentence summarizing why they stayed out or what they learned.
+3. Extract 2 to 3 standardized "concepts" tags (2–4 words, Title Case, e.g. "Range Avoidance", "Entry Hesitation", "VWAP Setup Study", "Choppy Market Discipline"). Reuse existing tags from the list above whenever the idea matches.
+4. Write a sharp 2-sentence "coach" assessment reinforcing their discipline or clarifying their hesitation.
 
 Return ONLY valid JSON:
-{"concepts": ["Tag 1", "Tag 2"], "coach": "2-sentence mentor note"}`;
+{
+  "rewritten_confusion": "...",
+  "rewritten_learnings": "...",
+  "core_idea": "...",
+  "concepts": ["Tag 1", "Tag 2"],
+  "coach": "..."
+}`;
       } else {
-        if (!entry.reason || entry.reason.trim().length < 4) return null;
-        prompt = `You are an expert Indian stock market & F&O trading coach.
-Analyze this executed trade log and extract 2 to 3 concise, standardized trading concept tags:
-- Symbol: ${entry.symbol}
-- Direction: ${entry.direction}
-- Net P&L: ₹${entry.pnl}
-- Trader's Reason: "${entry.reason}"
+        if (!rawReason || rawReason.trim().length < 4) return null;
+        prompt = `You are an expert Indian stock market & F&O trading journal editor.
+The trader wrote rough thoughts (possibly in Hinglish, Hindi, or shorthand) explaining why they entered a trade.
 
-Existing concept tags already used in this journal: ${existingList.length ? JSON.stringify(existingList) : 'None yet'}
+Symbol: ${symbol || 'NIFTY'}
+Direction: ${mode}
+Net P&L: ₹${pnl || 0}
+Raw Thoughts: "${rawReason}"
+Existing concept tags in this journal: ${existingList.length ? JSON.stringify(existingList) : 'None yet'}
 
-Rules:
-1. Reuse an existing tag from the list above if it represents the same core trading concept.
-2. Keep each tag short (2 to 4 words, Title Case), e.g., "Liquidity / SL Hunting", "Opening High Breakout", "Contrarian Reversal", "Buyer Exhaustion", "FOMO Chase".
-3. Return ONLY valid JSON:
-{"concepts": ["Tag 1", "Tag 2"]}`;
+Strict Rules:
+1. REWRITE the trader's thoughts into a precise, concise, structured English trading note (2–4 short lines or bullet points) WITHOUT distorting, altering, or adding any price levels, indicators, or assumptions they did not mention. Preserve 100% of their original meaning.
+2. Extract 1 crisp "core_idea" sentence capturing their core entry thesis/reason (e.g. "Shorting buyer exhaustion at opening high with no upside stop-losses.").
+3. Extract 2 to 3 standardized "concepts" tags (2–4 words, Title Case, e.g. "Buyer Exhaustion", "Contrarian Reversal", "Liquidity / SL Hunting", "Opening Range Trap"). Reuse existing tags from the list above whenever the concept matches so recurring patterns group cleanly over months.
+
+Return ONLY valid JSON:
+{
+  "rewritten_reason": "...",
+  "core_idea": "...",
+  "concepts": ["Tag 1", "Tag 2"]
+}`;
       }
 
       const response = await fetch(
@@ -635,7 +708,7 @@ Rules:
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             contents: [{ parts: [{ text: prompt }] }],
-            generationConfig: { responseMimeType: 'application/json', temperature: 0.25 }
+            generationConfig: { responseMimeType: 'application/json', temperature: 0.2 }
           })
         }
       );
@@ -650,6 +723,168 @@ Rules:
       return JSON.parse(rawText);
     }
 
+    // Live Form AI Polish for Executed Trade
+    async function polishTradeFormNotes() {
+      if (!getGeminiKey()) { openApiModal(); return; }
+      const reasonEl = document.getElementById('reason');
+      const rawText = reasonEl.value.trim();
+      if (rawText.length < 4) {
+        showAlert('Type a few words of your trade logic first, then click Rewrite.', true);
+        return;
+      }
+
+      const btn = document.getElementById('polishTradeBtn');
+      btn.disabled = true;
+      btn.textContent = '✨ Rewriting...';
+      document.getElementById('formAlert').classList.add('hidden');
+
+      try {
+        const res = await polishAndAnalyzeWithAI({
+          mode: document.getElementById('direction').value,
+          symbol: document.getElementById('symbol').value.trim().toUpperCase(),
+          pnl: document.getElementById('pnl').value,
+          rawReason: rawText
+        });
+
+        if (res && res.rewritten_reason) {
+          if (rawTradeReasonBackup === null) rawTradeReasonBackup = rawText;
+          reasonEl.value = res.rewritten_reason;
+          document.getElementById('undoTradePolishBtn').classList.remove('hidden');
+
+          cachedAiPreview = {
+            coreIdea: res.core_idea || '',
+            concepts: Array.isArray(res.concepts) ? res.concepts.slice(0, 4) : [],
+            coach: ''
+          };
+          renderAiPreviewBox(cachedAiPreview);
+        }
+      } catch (err) {
+        showAlert(`AI Rewrite failed: ${err.message}`, true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '✨ Rewrite & Extract Idea';
+      }
+    }
+
+    function undoTradePolish() {
+      if (rawTradeReasonBackup !== null) {
+        document.getElementById('reason').value = rawTradeReasonBackup;
+        rawTradeReasonBackup = null;
+        document.getElementById('undoTradePolishBtn').classList.add('hidden');
+      }
+    }
+
+    // Live Form AI Polish for Study / No-Trade Day
+    async function polishStudyFormNotes() {
+      if (!getGeminiKey()) { openApiModal(); return; }
+      const confEl = document.getElementById('studyConfusion');
+      const learnEl = document.getElementById('studyLearnings');
+      const rawConf = confEl.value.trim();
+      const rawLearn = learnEl.value.trim();
+
+      if ((rawConf + rawLearn).length < 4) {
+        showAlert('Write your confusion or observations first, then click Rewrite.', true);
+        return;
+      }
+
+      const btn = document.getElementById('polishStudyBtn');
+      btn.disabled = true;
+      btn.textContent = '✨ Rewriting...';
+      document.getElementById('formAlert').classList.add('hidden');
+
+      try {
+        const res = await polishAndAnalyzeWithAI({
+          mode: 'STUDY',
+          symbol: document.getElementById('symbol').value.trim().toUpperCase(),
+          rawConfusion: rawConf,
+          rawLearnings: rawLearn
+        });
+
+        if (res) {
+          if (rawStudyBackup === null) rawStudyBackup = { confusion: rawConf, learnings: rawLearn };
+          if (res.rewritten_confusion) confEl.value = res.rewritten_confusion;
+          if (res.rewritten_learnings) learnEl.value = res.rewritten_learnings;
+          document.getElementById('undoStudyPolishBtn').classList.remove('hidden');
+
+          cachedAiPreview = {
+            coreIdea: res.core_idea || '',
+            concepts: Array.isArray(res.concepts) ? res.concepts.slice(0, 4) : [],
+            coach: res.coach || ''
+          };
+          renderAiPreviewBox(cachedAiPreview);
+        }
+      } catch (err) {
+        showAlert(`AI Rewrite failed: ${err.message}`, true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '✨ Rewrite & Tag Notes';
+      }
+    }
+
+    function undoStudyPolish() {
+      if (rawStudyBackup !== null) {
+        document.getElementById('studyConfusion').value = rawStudyBackup.confusion;
+        document.getElementById('studyLearnings').value = rawStudyBackup.learnings;
+        rawStudyBackup = null;
+        document.getElementById('undoStudyPolishBtn').classList.add('hidden');
+      }
+    }
+
+    function renderAiPreviewBox(preview) {
+      if (!preview) return;
+      const box = document.getElementById('aiPreviewBox');
+      document.getElementById('aiPreviewCoreIdea').textContent = preview.coreIdea
+        ? `Core Thesis: ${preview.coreIdea}`
+        : '';
+      document.getElementById('aiPreviewTags').innerHTML = (preview.concepts || []).map(tag => `
+        <span class="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-purple-500/20 text-purple-200 border border-purple-500/40">
+          ✦ ${escapeHtml(tag)}
+        </span>
+      `).join('');
+      box.classList.remove('hidden');
+    }
+
+    function clearAiPreview() {
+      cachedAiPreview = null;
+      document.getElementById('aiPreviewBox').classList.add('hidden');
+    }
+
+    // Polish inside Edit Modal
+    async function polishEditModalNotes() {
+      if (!getGeminiKey()) { openApiModal(); return; }
+      const dir = document.getElementById('editDirection').value;
+      const isStudy = dir === 'STUDY';
+      const btn = document.getElementById(isStudy ? 'editStudyPolishBtn' : 'editPolishBtn');
+      btn.disabled = true;
+      btn.textContent = '✨ Rewriting...';
+
+      try {
+        const res = await polishAndAnalyzeWithAI({
+          mode: dir,
+          symbol: document.getElementById('editSymbol').value.trim().toUpperCase(),
+          pnl: document.getElementById('editPnl').value,
+          rawReason: document.getElementById('editReason').value.trim(),
+          rawConfusion: document.getElementById('editStudyConfusion').value.trim(),
+          rawLearnings: document.getElementById('editStudyLearnings').value.trim()
+        });
+
+        if (res) {
+          if (isStudy) {
+            if (res.rewritten_confusion) document.getElementById('editStudyConfusion').value = res.rewritten_confusion;
+            if (res.rewritten_learnings) document.getElementById('editStudyLearnings').value = res.rewritten_learnings;
+          } else if (res.rewritten_reason) {
+            document.getElementById('editReason').value = res.rewritten_reason;
+          }
+        }
+      } catch (err) {
+        alert(`AI Rewrite failed: ${err.message}`);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '✨ Rewrite Precisely with AI';
+      }
+    }
+
+    // Re-analyze an existing card in the feed
     async function analyzeSingleTrade(id) {
       if (!getGeminiKey()) { openApiModal(); return; }
       const entry = allTrades.find(t => t.id === id);
@@ -659,23 +894,31 @@ Rules:
       if (btn) { btn.disabled = true; btn.textContent = 'Analyzing...'; }
 
       try {
-        const aiResult = await analyzeEntryWithAI(entry);
+        const study = isStudyEntry(entry) ? decodeStudyReason(entry.reason) : null;
+        const aiResult = await polishAndAnalyzeWithAI({
+          mode: entry.direction,
+          symbol: entry.symbol,
+          pnl: entry.pnl,
+          rawReason: entry.reason || '',
+          rawConfusion: study ? study.confusion : '',
+          rawLearnings: study ? study.learnings : ''
+        });
+
         if (aiResult && Array.isArray(aiResult.concepts) && aiResult.concepts.length > 0) {
           const updatePayload = { ai_concepts: aiResult.concepts.slice(0, 4) };
-          if (isStudyEntry(entry) && aiResult.coach) {
-            const study = decodeStudyReason(entry.reason);
+          if (study && aiResult.coach) {
             updatePayload.reason = encodeStudyReason(study.confusion, study.learnings, aiResult.coach);
           }
           const { error } = await db.from('trades').update(updatePayload).eq('id', id);
           if (error) throw error;
           await fetchTrades();
         } else {
-          alert('Add a bit more text in your notes first so AI can analyze it.');
+          alert('Add a bit more text in your notes first so AI can extract concepts.');
         }
       } catch (err) {
         alert(`AI Analysis failed: ${err.message}`);
       } finally {
-        if (btn) { btn.disabled = false; btn.textContent = '↻ Re-analyze'; }
+        if (btn) { btn.disabled = false; btn.textContent = '↻ Re-tag'; }
       }
     }
 
@@ -691,13 +934,21 @@ Rules:
       btn.disabled = true;
 
       for (let i = 0; i < untagged.length; i++) {
-        btn.textContent = `Analyzing ${i + 1}/${untagged.length}...`;
+        btn.textContent = `Tagging ${i + 1}/${untagged.length}...`;
         try {
-          const aiResult = await analyzeEntryWithAI(untagged[i]);
+          const study = isStudyEntry(untagged[i]) ? decodeStudyReason(untagged[i].reason) : null;
+          const aiResult = await polishAndAnalyzeWithAI({
+            mode: untagged[i].direction,
+            symbol: untagged[i].symbol,
+            pnl: untagged[i].pnl,
+            rawReason: untagged[i].reason || '',
+            rawConfusion: study ? study.confusion : '',
+            rawLearnings: study ? study.learnings : ''
+          });
+
           if (aiResult && Array.isArray(aiResult.concepts) && aiResult.concepts.length > 0) {
             const payload = { ai_concepts: aiResult.concepts.slice(0, 4) };
-            if (isStudyEntry(untagged[i]) && aiResult.coach) {
-              const study = decodeStudyReason(untagged[i].reason);
+            if (study && aiResult.coach) {
               payload.reason = encodeStudyReason(study.confusion, study.learnings, aiResult.coach);
             }
             await db.from('trades').update(payload).eq('id', untagged[i].id);
@@ -723,10 +974,10 @@ Rules:
       const output = document.getElementById('aiAuditOutput');
       btn.disabled = true;
       btn.textContent = 'Analyzing...';
-      output.textContent = 'Reviewing your executed trades and study day observations...';
+      output.textContent = 'Synthesizing your repeating entry reasons, setups, and study patterns...';
 
       try {
-        const summaryData = filtered.slice(0, 40).map(t => {
+        const summaryData = filtered.slice(0, 50).map(t => {
           if (isStudyEntry(t)) {
             const s = decodeStudyReason(t.reason);
             return {
@@ -749,15 +1000,15 @@ Rules:
           };
         });
 
-        const prompt = `You are a sharp, no-BS Indian market trading performance coach. Review these executed trades and no-trade study observations:
+        const prompt = `You are a sharp Indian market trading performance analyst. Review this trader's logged trades and no-trade study observations to uncover the core ideas and patterns that keep repeating over time:
 
-Journal JSON:
+Journal Data:
 ${JSON.stringify(summaryData)}
 
-Structure your response cleanly with these 3 short bullet sections (no fluff):
-1. CORE TRADING EDGE: What repeating setups or market behavior are generating consistent results?
-2. STUDY & HESITATION PATTERNS: What do the No-Trade / Study days reveal about their discipline vs. hesitation?
-3. NEXT ACTIONABLE RULE: One concrete rule to apply in the next market session.`;
+Write a clear, high-signal breakdown in these 3 short bullet sections:
+1. REPEATING CORE IDEAS (WHY YOU ENTER): What are the top 2–3 recurring market ideas/reasons this trader keeps acting on?
+2. PROVEN EDGE VS. LEAKS: Which repeating concepts or directions generate consistent profit, and which ones lose or cause hesitation?
+3. DISCIPLINE & NEXT RULE: What do the No-Trade Study days reveal, and what single concrete rule should they follow next session?`;
 
         const response = await fetch(
           `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(getGeminiKey())}`,
@@ -766,7 +1017,7 @@ Structure your response cleanly with these 3 short bullet sections (no fluff):
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               contents: [{ parts: [{ text: prompt }] }],
-              generationConfig: { temperature: 0.4 }
+              generationConfig: { temperature: 0.35 }
             })
           }
         );
@@ -847,13 +1098,9 @@ Structure your response cleanly with these 3 short bullet sections (no fluff):
       renderDashboard();
     }
 
-    // Calendar Date Click -> Automatically switches to Study tab if that day only has Study entries!
     function toggleDateFilter(dateStr) {
-      if (selectedDateFilter === dateStr) {
-        setDateFilter('');
-      } else {
-        setDateFilter(dateStr, true);
-      }
+      if (selectedDateFilter === dateStr) setDateFilter('');
+      else setDateFilter(dateStr, true);
     }
 
     function setDateFilter(dateStr, scrollToFeed = false) {
@@ -867,11 +1114,8 @@ Structure your response cleanly with these 3 short bullet sections (no fluff):
 
         const hasExec = dayEntries.some(t => !isStudyEntry(t));
         const hasStudy = dayEntries.some(t => isStudyEntry(t));
-        if (!hasExec && hasStudy && activeExplorerTab !== 'STUDY') {
-          setExplorerTab('STUDY');
-        } else if (hasExec && !hasStudy && activeExplorerTab !== 'EXECUTED') {
-          setExplorerTab('EXECUTED');
-        }
+        if (!hasExec && hasStudy && activeExplorerTab !== 'STUDY') setExplorerTab('STUDY');
+        else if (hasExec && !hasStudy && activeExplorerTab !== 'EXECUTED') setExplorerTab('EXECUTED');
       }
 
       renderCalendar();
@@ -985,7 +1229,7 @@ Structure your response cleanly with these 3 short bullet sections (no fluff):
       renderFeed();
     }
 
-    // Core Concepts Breakdown
+    // Core Concepts Leaderboard
     function renderConceptsLeaderboard(entriesList) {
       const container = document.getElementById('conceptsBreakdown');
       const statsMap = {};
@@ -1012,7 +1256,7 @@ Structure your response cleanly with these 3 short bullet sections (no fluff):
       if (entries.length === 0) {
         container.innerHTML = `
           <div class="text-xs text-slate-400 py-6 text-center bg-[#080c14] rounded-lg border border-slate-800/80">
-            No AI concepts tagged in this period yet. Expand any entry and click <span class="text-purple-300 font-medium">✨ Analyze</span>!
+            No AI concepts tagged in this period yet. Write your thoughts and click <span class="text-purple-300 font-medium">✨ Rewrite & Extract Idea</span>!
           </div>`;
         return;
       }
@@ -1032,7 +1276,7 @@ Structure your response cleanly with these 3 short bullet sections (no fluff):
               <div class="flex items-center gap-2">
                 <span class="font-semibold text-white">${escapeHtml(concept)}</span>
                 <span class="px-2 py-0.5 rounded-full text-[10px] ${isPureStudy ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30' : 'bg-purple-500/15 text-purple-300 border border-purple-500/30'}">
-                  ${stat.count}x
+                  Repeated ${stat.count}x
                 </span>
               </div>
               <div class="flex items-center gap-3">
@@ -1070,7 +1314,7 @@ Structure your response cleanly with these 3 short bullet sections (no fluff):
       renderFeed();
     }
 
-    // Equity Curve (Executed Trades Only)
+    // Equity Curve
     function renderEquityChart(tradesList) {
       const ctx = document.getElementById('equityCanvas').getContext('2d');
       if (equityChart) equityChart.destroy();
@@ -1120,7 +1364,7 @@ Structure your response cleanly with these 3 short bullet sections (no fluff):
       });
     }
 
-    // Calendar Heatmap (Green = Profit, Red = Loss, Amber = Study Day)
+    // Calendar Heatmap
     function renderCalendar() {
       const selectedMonth = document.getElementById('monthPicker').value;
       const [year, month] = selectedMonth.split('-').map(Number);
@@ -1317,68 +1561,92 @@ Structure your response cleanly with these 3 short bullet sections (no fluff):
       el.classList.remove('hidden');
     }
 
-    // Save New Trade OR Study Day
+    // Save New Trade OR Study Day (with Auto-Polish & Tagging)
     document.getElementById('tradeForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const btn = document.getElementById('submitBtn');
       const mode = document.getElementById('direction').value;
+      const shouldAutoPolish = document.getElementById('autoPolishOnSave').checked;
       btn.disabled = true;
       btn.textContent = 'Saving...';
       document.getElementById('formAlert').classList.add('hidden');
 
       try {
         const trade_date = document.getElementById('tradeDate').value;
-        const rawSymbol = document.getElementById('symbol').value.trim().toUpperCase();
-        const symbol = rawSymbol || 'NIFTY 50';
+        const symbol = document.getElementById('symbol').value.trim().toUpperCase() || 'NIFTY 50';
         const isStudy = mode === 'STUDY';
-
         const pnl = isStudy ? 0 : parseFloat(document.getElementById('pnl').value);
-        let reason = '';
+
+        let finalReason = '';
+        let ai_concepts = cachedAiPreview ? cachedAiPreview.concepts : null;
 
         if (isStudy) {
-          const confusion = document.getElementById('studyConfusion').value.trim();
-          const learnings = document.getElementById('studyLearnings').value.trim();
+          let confusion = document.getElementById('studyConfusion').value.trim();
+          let learnings = document.getElementById('studyLearnings').value.trim();
+          let coach = cachedAiPreview ? cachedAiPreview.coach : '';
+
           if (!confusion && !learnings) {
             throw new Error('Write at least a brief note in Confusion or Observations & Learnings.');
           }
-          reason = encodeStudyReason(confusion, learnings, '');
+
+          // If user didn't already click "Rewrite" manually, run AI polish & tag if key is available
+          if (!cachedAiPreview && getGeminiKey()) {
+            btn.textContent = shouldAutoPolish ? '✨ Polishing & tagging study notes...' : '✦ Extracting study tags...';
+            try {
+              const aiRes = await polishAndAnalyzeWithAI({
+                mode: 'STUDY',
+                symbol,
+                rawConfusion: confusion,
+                rawLearnings: learnings
+              });
+              if (aiRes) {
+                if (shouldAutoPolish && aiRes.rewritten_confusion) confusion = aiRes.rewritten_confusion;
+                if (shouldAutoPolish && aiRes.rewritten_learnings) learnings = aiRes.rewritten_learnings;
+                if (Array.isArray(aiRes.concepts)) ai_concepts = aiRes.concepts.slice(0, 4);
+                if (aiRes.coach) coach = aiRes.coach;
+              }
+            } catch (aiErr) { console.warn('AI study polish skipped:', aiErr.message); }
+          }
+
+          finalReason = encodeStudyReason(confusion, learnings, coach);
         } else {
-          reason = document.getElementById('reason').value.trim();
+          let reasonText = document.getElementById('reason').value.trim();
+
+          if (!cachedAiPreview && getGeminiKey() && reasonText.length > 3) {
+            btn.textContent = shouldAutoPolish ? '✨ Rewriting & tagging trade...' : '✦ Extracting AI concepts...';
+            try {
+              const aiRes = await polishAndAnalyzeWithAI({
+                mode,
+                symbol,
+                pnl,
+                rawReason: reasonText
+              });
+              if (aiRes) {
+                if (shouldAutoPolish && aiRes.rewritten_reason) reasonText = aiRes.rewritten_reason;
+                if (Array.isArray(aiRes.concepts)) ai_concepts = aiRes.concepts.slice(0, 4);
+              }
+            } catch (aiErr) { console.warn('AI trade polish skipped:', aiErr.message); }
+          }
+
+          finalReason = reasonText;
         }
 
         const fileInput = document.getElementById('screenshot');
         let screenshot_url = null;
-        let ai_concepts = null;
 
         if (fileInput.files.length > 0) {
           btn.textContent = 'Uploading screenshot...';
           screenshot_url = await uploadScreenshotFile(fileInput.files[0], symbol);
         }
 
-        if (getGeminiKey()) {
-          btn.textContent = isStudy ? '✦ Getting AI Coach feedback...' : '✦ Extracting AI concepts...';
-          try {
-            const aiRes = await analyzeEntryWithAI({ symbol, direction: mode, pnl, reason });
-            if (aiRes && Array.isArray(aiRes.concepts)) {
-              ai_concepts = aiRes.concepts.slice(0, 4);
-              if (isStudy && aiRes.coach) {
-                const s = decodeStudyReason(reason);
-                reason = encodeStudyReason(s.confusion, s.learnings, aiRes.coach);
-              }
-            }
-          } catch (aiErr) {
-            console.warn('AI analysis skipped:', aiErr.message);
-          }
-        }
-
         btn.textContent = 'Saving to journal...';
         const { error: insertError } = await db
           .from('trades')
-          .insert([{ trade_date, symbol, direction: mode, pnl, reason, screenshot_url, ai_concepts }]);
+          .insert([{ trade_date, symbol, direction: mode, pnl, reason: finalReason, screenshot_url, ai_concepts }]);
 
         if (insertError) throw insertError;
 
-        // Reset inputs
+        // Reset form & state
         document.getElementById('symbol').value = '';
         document.getElementById('pnl').value = '';
         document.getElementById('reason').value = '';
@@ -1386,12 +1654,16 @@ Structure your response cleanly with these 3 short bullet sections (no fluff):
         document.getElementById('studyLearnings').value = '';
         fileInput.value = '';
         document.getElementById('previewContainer').classList.add('hidden');
+        document.getElementById('undoTradePolishBtn').classList.add('hidden');
+        document.getElementById('undoStudyPolishBtn').classList.add('hidden');
+        rawTradeReasonBackup = null;
+        rawStudyBackup = null;
+        clearAiPreview();
 
-        // Switch explorer tab to match what was just saved
         setExplorerTab(isStudy ? 'STUDY' : 'EXECUTED');
 
         showAlert(isStudy
-          ? 'Study Day saved to your Study & Observation section!'
+          ? 'Study Day polished & saved!'
           : (ai_concepts ? `Trade saved & tagged: ${ai_concepts.join(', ')}` : 'Trade saved successfully!')
         );
         await fetchTrades();
@@ -1403,7 +1675,7 @@ Structure your response cleanly with these 3 short bullet sections (no fluff):
       }
     });
 
-    // EDIT MODAL LOGIC (Handles both Executed Trades and Study Days)
+    // EDIT MODAL LOGIC
     function setEditDirection(dir) {
       document.getElementById('editDirection').value = dir;
       const btnLong = document.getElementById('editBtnLong');
@@ -1427,7 +1699,7 @@ Structure your response cleanly with these 3 short bullet sections (no fluff):
       document.getElementById('editSymbol').value = entry.symbol;
       document.getElementById('editScreenshot').value = '';
       document.getElementById('editRemoveImg').checked = false;
-      document.getElementById('editReTagAi').checked = false;
+      document.getElementById('editReTagAi').checked = true;
       document.getElementById('editAlert').classList.add('hidden');
 
       if (study) {
@@ -1488,11 +1760,15 @@ Structure your response cleanly with these 3 short bullet sections (no fluff):
 
         const pnl = isStudy ? 0 : parseFloat(document.getElementById('editPnl').value);
         let reason = '';
+        let confusion = '';
+        let learnings = '';
+        let prevCoach = '';
+
         if (isStudy) {
-          const prevStudy = decodeStudyReason(existingEntry.reason);
-          const confusion = document.getElementById('editStudyConfusion').value.trim();
-          const learnings = document.getElementById('editStudyLearnings').value.trim();
-          reason = encodeStudyReason(confusion, learnings, prevStudy.coach);
+          prevCoach = decodeStudyReason(existingEntry.reason).coach;
+          confusion = document.getElementById('editStudyConfusion').value.trim();
+          learnings = document.getElementById('editStudyLearnings').value.trim();
+          reason = encodeStudyReason(confusion, learnings, prevCoach);
         } else {
           reason = document.getElementById('editReason').value.trim();
         }
@@ -1510,14 +1786,20 @@ Structure your response cleanly with these 3 short bullet sections (no fluff):
 
         let ai_concepts = existingEntry.ai_concepts || null;
         if (reTagAi && getGeminiKey()) {
-          btn.textContent = '✦ Updating AI analysis...';
+          btn.textContent = '✦ Updating AI tags...';
           try {
-            const aiRes = await analyzeEntryWithAI({ symbol, direction, pnl, reason });
+            const aiRes = await polishAndAnalyzeWithAI({
+              mode: direction,
+              symbol,
+              pnl,
+              rawReason: reason,
+              rawConfusion: confusion,
+              rawLearnings: learnings
+            });
             if (aiRes && Array.isArray(aiRes.concepts)) {
               ai_concepts = aiRes.concepts.slice(0, 4);
               if (isStudy && aiRes.coach) {
-                const s = decodeStudyReason(reason);
-                reason = encodeStudyReason(s.confusion, s.learnings, aiRes.coach);
+                reason = encodeStudyReason(confusion, learnings, aiRes.coach);
               }
             }
           } catch (aiErr) { console.warn(aiErr); }
@@ -1573,7 +1855,6 @@ Structure your response cleanly with these 3 short bullet sections (no fluff):
 
       const basePool = selectedDateFilter ? allTrades : getFilteredEntries();
 
-      // Update Tab Badges for current period
       const execInPool = basePool.filter(t => !isStudyEntry(t));
       const studyInPool = basePool.filter(t => isStudyEntry(t));
       document.getElementById('tabExecutedCount').textContent = execInPool.length;
@@ -1583,9 +1864,7 @@ Structure your response cleanly with these 3 short bullet sections (no fluff):
 
       const visibleEntries = tabPool.filter(t => {
         const matchesDate = !selectedDateFilter || t.trade_date === selectedDateFilter;
-        const searchableText = isStudyEntry(t)
-          ? `${t.symbol} ${t.reason}`
-          : `${t.symbol} ${t.reason || ''}`;
+        const searchableText = `${t.symbol} ${t.reason || ''} ${(t.ai_concepts || []).join(' ')}`;
         const matchesQuery = !query || searchableText.toLowerCase().includes(query);
         const matchesConcept = !selectedConcept || (t.ai_concepts && t.ai_concepts.includes(selectedConcept));
         return matchesDate && matchesQuery && matchesConcept;
@@ -1627,7 +1906,6 @@ Structure your response cleanly with these 3 short bullet sections (no fluff):
           </span>
         `).join('');
 
-        // RENDER STUDY & OBSERVATION CARD
         if (study) {
           const parsed = decodeStudyReason(entry.reason);
           const previewText = escapeHtml(parsed.confusion || parsed.learnings);
@@ -1667,7 +1945,7 @@ Structure your response cleanly with these 3 short bullet sections (no fluff):
                     <div class="flex items-center gap-2">
                       <button onclick="event.stopPropagation(); openEditModal(${entry.id})"
                         class="text-xs px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-200 transition">
-                        ✎ Edit Study
+                        ✎ Edit / Rewrite
                       </button>
                       <button onclick="event.stopPropagation(); deleteTrade(${entry.id})"
                         class="text-xs px-2.5 py-1 rounded-md bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 transition">
@@ -1685,7 +1963,7 @@ Structure your response cleanly with these 3 short bullet sections (no fluff):
 
                   ${parsed.learnings ? `
                     <div class="bg-[#080c14] rounded-lg p-3 border border-emerald-500/25">
-                      <div class="text-[10px] font-semibold uppercase tracking-wider text-emerald-300 mb-1">💡 Market Observations & Learnings (Other Traders)</div>
+                      <div class="text-[10px] font-semibold uppercase tracking-wider text-emerald-300 mb-1">💡 Market Observations & Learnings</div>
                       <p class="text-sm text-slate-200 leading-relaxed whitespace-pre-line">${escapeHtml(parsed.learnings)}</p>
                     </div>
                   ` : ''}
@@ -1709,7 +1987,6 @@ Structure your response cleanly with these 3 short bullet sections (no fluff):
           `;
         }
 
-        // RENDER EXECUTED TRADE CARD
         const isProfit = Number(entry.pnl) >= 0;
         const pnlFormatted = formatRupees(entry.pnl);
         const dirBadge = entry.direction === 'LONG'
@@ -1751,7 +2028,7 @@ Structure your response cleanly with these 3 short bullet sections (no fluff):
                   <div class="flex items-center gap-2">
                     <button onclick="event.stopPropagation(); openEditModal(${entry.id})"
                       class="text-xs px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-200 transition">
-                      ✎ Edit Trade
+                      ✎ Edit / Rewrite
                     </button>
                     <button onclick="event.stopPropagation(); deleteTrade(${entry.id})"
                       class="text-xs px-2.5 py-1 rounded-md bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 transition">
@@ -1762,7 +2039,7 @@ Structure your response cleanly with these 3 short bullet sections (no fluff):
 
                 ${safeReason ? `
                   <div class="bg-[#080c14] rounded-lg p-3 border border-slate-800/80">
-                    <div class="text-[10px] uppercase tracking-wider text-slate-500 mb-1">Trade Logic & Reason</div>
+                    <div class="text-[10px] uppercase tracking-wider text-slate-500 mb-1">Trade Logic & Core Reason</div>
                     <p class="text-sm text-slate-200 leading-relaxed whitespace-pre-line">${safeReason}</p>
                   </div>
                 ` : '<p class="text-xs text-slate-500 italic">No written notes for this trade.</p>'}
